@@ -30,3 +30,7 @@ Thumbs.db
 # Fichiers de compilation
 build/
 dist/
+
+# Environnement virtuel local
+.venv/
+venv/

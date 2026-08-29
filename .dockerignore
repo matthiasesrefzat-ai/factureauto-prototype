@@ -1,0 +1,14 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+.env
+.env.*
+!.env.example
+uploads/*
+logs/*
+.devcontainer
+DEPLOY.md
+README.md
