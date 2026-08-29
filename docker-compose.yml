@@ -1,0 +1,30 @@
+services:
+  factureauto:
+    build: .
+    image: factureauto:latest
+    container_name: factureauto
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: 5000
+    # Publié uniquement sur la boucle locale : le reverse proxy du serveur
+    # fait le pont. APP_BIND/APP_PORT permettent d'éviter tout conflit de port
+    # avec les services déjà en place sur la machine.
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8090}:5000"
+    volumes:
+      - factureauto_uploads:/app/uploads
+      - factureauto_logs:/app/logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:5000/health').read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# Réseau et volumes dédiés : aucune ressource partagée avec les autres
+# projets déjà déployés sur le serveur.
+volumes:
+  factureauto_uploads:
+  factureauto_logs:

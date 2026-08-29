@@ -1,10 +1,16 @@
-from fpdf import FPDF
+import io
 import re
+import zipfile
+from datetime import datetime
+
+from fpdf import FPDF
 
 class InvoiceGenerator:
     def __init__(self, company, tva_rate):
         self.company = company
-        self.tva_rate = tva_rate / 100.0
+        # Taux exprimé en pourcentage (ex: 20 pour 20 %), comme pour
+        # generer_facture_groupe_single(), afin d'éviter toute double division.
+        self.tva_rate = tva_rate
     
     def generer_facture(self, row, numero, mode='individuel', txs=None):
         pdf = FPDF()
@@ -79,7 +85,8 @@ class InvoiceGenerator:
         pdf.ln(8)
         
         # --- Ligne Prestation ---
-        tva = self.tva_rate / 100.0
+        tva_rate = self.tva_rate
+        tva = tva_rate / 100.0
         
         mht = round(row["montant"] / (1 + tva), 2) if tva > 0 else round(row["montant"], 2)
         mtva = round(row["montant"] - mht, 2)
@@ -149,10 +156,6 @@ class InvoiceGenerator:
         return bytes(pdf.output())
 
 def generer_facture_groupee(clients_txs_list, company, tva_rate):
-    from datetime import datetime
-    import zipfile
-    import re
-    
     pdf_gen = InvoiceGenerator(company, tva_rate)
     zip_buf = io.BytesIO()
     
@@ -171,7 +174,6 @@ def generer_facture_groupee(clients_txs_list, company, tva_rate):
     return zip_buf
 
 def generer_facture_groupe_single(client_name, txs, numero, company, tva_rate):
-    from fpdf import FPDF
     total = sum(t["montant"] for t in txs)
     tva = tva_rate / 100.0
     
@@ -304,5 +306,3 @@ def generer_facture_groupe_single(client_name, txs, numero, company, tva_rate):
     pdf.cell(0, 4, "Facture payable sous 30 jours - Merci pour votre confiance.", ln=1)
     
     return bytes(pdf.output())
-
-from io import BytesIO

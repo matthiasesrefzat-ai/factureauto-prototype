@@ -6,14 +6,27 @@ import zipfile
 import logging
 from config import Config
 from parsers import lire_pdf, lire_csv
-from invoice_generator import InvoiceGenerator, generer_facture_groupee
+from io import BytesIO
+from invoice_generator import (
+    InvoiceGenerator,
+    generer_facture_groupee,
+    generer_facture_groupe_single,
+)
+
+# Dossiers de travail (créés AVANT la configuration du logger,
+# sinon le FileHandler échoue au démarrage sur une machine neuve)
+UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER', 'uploads')
+LOGS_FOLDER = os.environ.get('LOGS_FOLDER', 'logs')
+
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(LOGS_FOLDER, exist_ok=True)
 
 # Configuration du logger
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('logs/app.log'),
+        logging.FileHandler(os.path.join(LOGS_FOLDER, 'app.log')),
         logging.StreamHandler()
     ]
 )
@@ -22,12 +35,28 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 app.config.from_object(Config)
 
-# Dossier uploads et logs
-UPLOAD_FOLDER = 'uploads'
-LOGS_FOLDER = 'logs'
+# CORS optionnel : renseigner ALLOWED_ORIGINS (liste séparée par des virgules)
+# uniquement si une autre application appelle cette API depuis un autre domaine.
+# Vide par défaut => aucun en-tête CORS émis, comportement inchangé.
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get('ALLOWED_ORIGINS', '').split(',') if o.strip()]
 
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-os.makedirs(LOGS_FOLDER, exist_ok=True)
+
+@app.after_request
+def apply_cors(response):
+    origin = request.headers.get('Origin')
+    if origin and origin in ALLOWED_ORIGINS:
+        response.headers['Access-Control-Allow-Origin'] = origin
+        response.headers['Vary'] = 'Origin'
+        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+        response.headers['Access-Control-Allow-Headers'] = 'Content-Type'
+    return response
+
+
+@app.route('/health')
+def health():
+    """Sonde de santé pour le reverse proxy / l'orchestrateur."""
+    return jsonify({'status': 'ok', 'service': 'factureauto'}), 200
+
 
 @app.route('/')
 def index():
@@ -107,7 +136,8 @@ def generer():
         
         transactions = data['transactions']
         company = data['company']
-        tva_rate = data.get('tva_rate', 20) / 100.0
+        # Taux en pourcentage (ex: 20), transmis tel quel au générateur.
+        tva_rate = data.get('tva_rate', 20)
         mode = data.get('mode', 'individuel')
         
         if not company or not company.get('name'):
@@ -129,8 +159,8 @@ def generer():
                 num_total = 1
                 for i, (client, group_txs) in enumerate(groupes.items(), 1):
                     pdf_bytes = generer_facture_groupe_single(
-                        client, group_txs, 
-                        num_total, company, tva_rate * 100
+                        client, group_txs,
+                        num_total, company, tva_rate
                     )
                     client_safe = re.sub(r'[^A-Za-z0-9_-]', '_', str(client)[:20])
                     fname = f"FACT_GROUPE_{client_safe}_{datetime.now().strftime('%Y%m%d')}.pdf"
