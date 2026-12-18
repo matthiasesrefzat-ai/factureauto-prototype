@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Trousseau</title>
+<meta name="claude:search" content="Prototype d'application mobile de trousseau numérique : on y range ses cartes de fidélité, billets, badges et références de clés, dans un coffre chiffré par code PIN. Un assistant de conformité indique pour chaque type d'objet s'il peut être copié, s'il doit être émis par son propriétaire ou s'il est refusé, avec la base légale. Inspiré d'un portefeuille de cartes de type wallet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1012);--ink:light-dark(#121316,#f2f2f4);--mute:light-dark(#5b5f69,#a3a7b1);
+ --line:light-dark(#e3e4e8,#2a2c31);--panel:light-dark(#f4f5f7,#1a1b1f);
+ --main:#2340ff;--mainInk:#fff;--warn:#ff4e3a;--ok:#1f9d63;--mid:#e09a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+h1,h2,h3{line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,8vw,44px);font-weight:800}
+h2{font-size:24px;font-weight:800}
+h3{font-size:18px;font-weight:800}
+p{margin:0 0 1em}
+small,.mute{color:var(--mute)}
+.app{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+header.top{background:var(--main);color:var(--mainInk);padding:20px 18px 26px}
+header.top .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header.top h1{margin:12px 0 4px}
+header.top p{margin:0;opacity:.85}
+main{padding:18px;flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:14px;border:0;background:var(--main);color:#fff;font-weight:800}
+.btn.ghost{background:var(--panel);color:var(--ink)}
+.btn.danger{background:var(--warn)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.ib{min-width:44px;min-height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.16);color:inherit;font-weight:800;padding:0 12px}
+.stack{display:grid;gap:12px}
+.field{display:grid;gap:6px}
+.field label{font-weight:600;font-size:14px}
+input[type=text],input[type=date],select,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+textarea{min-height:90px}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:var(--panel);cursor:pointer}
+.check input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--main)}
+/* cartes du wallet */
+.wallet{display:grid;gap:0;padding-bottom:12px}
+.card{position:relative;border:0;text-align:left;width:100%;aspect-ratio:1.586;border-radius:18px;padding:18px;color:#fff;margin-top:calc(72px - 63%);box-shadow:0 -4px 18px rgba(0,0,0,.18);display:flex;flex-direction:column;justify-content:space-between;transition:transform .2s}
+.card:first-child{margin-top:0}
+.card:hover,.card:focus-visible{transform:translateY(-8px)}
+.card b{font-size:20px;line-height:1.15}
+.card .meta{display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;opacity:.92;gap:8px}
+.card.revoked{filter:grayscale(1);opacity:.6}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.22);color:inherit;white-space:nowrap}
+.verdict{border-radius:16px;padding:16px;color:#fff}
+.v-ok{background:var(--ok)}.v-issuer{background:var(--main)}.v-cond{background:var(--mid);color:#1b1300}.v-no{background:var(--warn)}
+.kinds{display:grid;gap:10px}
+.kind{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);min-height:64px}
+.kind .dot{width:14px;height:14px;border-radius:50%;flex:none}
+.kind span{flex:1}
+.kind small{display:block}
+.empty{text-align:center;padding:40px 10px}
+.legal{font-size:15px}
+.legal li{margin-bottom:6px}
+.bar{display:flex;gap:10px;flex-wrap:wrap}
+.bar>*{flex:1}
+nav.tabs{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line)}
+nav.tabs button{border:0;background:none;min-height:58px;font-weight:600;font-size:13px;color:var(--mute)}
+nav.tabs button[aria-current=page]{color:var(--main);font-weight:800}
+.code{background:#fff;border-radius:16px;padding:18px;text-align:center;color:#000}
+.code svg{width:100%;height:110px}
+.code img{max-width:100%;border-radius:8px}
+.log{font-size:14px;border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+.pin{display:flex;justify-content:center;gap:12px;margin:22px 0}
+.pin i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor}
+.pin i.on{background:currentColor}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:300px;margin:0 auto}
+.pad button{min-height:62px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:inherit;font-size:24px;font-weight:600}
+.lock{background:var(--main);color:#fff;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;text-align:center}
+.lock .err{min-height:1.6em;font-weight:800}
+dialog{border:0;border-radius:20px;padding:22px;max-width:420px;width:calc(100% - 32px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.privacy-blur main,.privacy-blur header{filter:blur(18px)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}
+dt{color:var(--mute);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root" class="app"><main><p>Chargement du coffre…</p></main></div>
+<dialog id="dlg"></dialog>
+
+<script>
+{
+/* =====================================================================
+   TROUSSEAU — prototype
+   Coffre local chiffré (AES-GCM 256, clé dérivée du PIN par PBKDF2-SHA256)
+   + assistant de conformité par type d'objet.
+   Aucune donnée ne quitte l'appareil : pas de réseau (CSP connect-src 'none').
+   ===================================================================== */
+
+const VERSION = 'v1';
+const K_META = 'trousseau.' + VERSION + '.meta';
+const K_VAULT = 'trousseau.' + VERSION + '.vault';
+const ITER = 600000;            // recommandation OWASP 2023 pour PBKDF2-SHA256
+const MAX_TRIES = 10;           // effacement du coffre au 10e échec
+const CGU_VERSION = '2026-12';
+
+const $ = s => document.querySelector(s);
+const root = $('#root');
+const dlg = $('#dlg');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = u8 => btoa(String.fromCharCode(...new Uint8Array(u8)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const uid = () => b64(crypto.getRandomValues(new Uint8Array(9))).replace(/[+/=]/g, '');
+const fmt = t => new Date(t).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'});
+
+/* ---------- stockage (peut être indisponible) ---------- */
+const mem = {};
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch { mem[k] = v; } },
+  del(k){ try { localStorage.removeItem(k); } catch {} delete mem[k]; }
+};
+const getMeta = () => { try { return JSON.parse(store.get(K_META)); } catch { return null; } };
+const setMeta = m => store.set(K_META, JSON.stringify(m));
+
+/* ---------- cryptographie ---------- */
+let KEY = null;      // CryptoKey non exportable, en mémoire uniquement tant que le coffre est ouvert
+let V = null;        // contenu déchiffré du coffre
+const AAD = enc.encode('trousseau-' + VERSION);
+
+async function deriveKey(pin, salt){
+  const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:ITER, hash:'SHA-256'},
+    base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function seal(obj){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:AAD}, KEY, enc.encode(JSON.stringify(obj)));
+  return {iv:b64(iv), ct:b64(ct)};
+}
+async function open(box, key){
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(box.iv), additionalData:AAD}, key, unb64(box.ct));
+  return JSON.parse(dec.decode(pt));
+}
+async function save(){ store.set(K_VAULT, JSON.stringify(await seal(V))); }
+function log(action, detail=''){ V.journal.unshift({t:Date.now(), action, detail}); V.journal = V.journal.slice(0, 300); }
+
+/* ---------- référentiel juridique par type d'objet ---------- */
+const VERDICTS = {
+  ok:     {cls:'v-ok',     label:'Copie autorisée',            short:'Copie'},
+  issuer: {cls:'v-issuer', label:'Uniquement via l’émetteur', short:'Émis'},
+  cond:   {cls:'v-cond',   label:'Sous conditions',            short:'Fiche'},
+  no:     {cls:'v-no',     label:'Refusé par l’application',  short:'Refusé'}
+};
+const KINDS = [
+  {id:'fidelite', name:'Carte de fidélité ou d’adhérent', color:'#1f9d63', v:'ok', mode:'copy',
+   why:'Un code-barres de fidélité est un simple identifiant commercial. Le reproduire pour votre propre usage est admis ; certaines enseignes l’interdisent dans leurs CGU, vérifiez-les.',
+   law:['Usage personnel du titulaire', 'CGU de l’enseigne', 'RGPD : données stockées uniquement sur l’appareil']},
+  {id:'billet', name:'Billet, ticket ou abonnement à QR code', color:'#7a3cff', v:'ok', mode:'copy',
+   why:'Un billet nominatif peut être conservé en image par son titulaire. Le partager ou le revendre peut être interdit (revente de billets : art. 313-6-2 du Code pénal pour les manifestations).',
+   law:['Titre nominatif : ne pas céder', 'Art. 313-6-2 Code pénal (revente non autorisée)']},
+  {id:'badge-pro', name:'Badge d’entreprise ou de bâtiment', color:'#2340ff', v:'issuer', mode:'provision',
+   why:'Le badge appartient à l’employeur ou au gestionnaire du site. Le copier sans autorisation peut constituer un accès frauduleux à un système de contrôle d’accès. Seule une version mobile délivrée par l’émetteur (identifiant mobile, badge Wallet) est acceptée : il peut la révoquer à distance.',
+   law:['Art. 323-1 Code pénal (accès frauduleux à un système de traitement de données)', 'Règlement intérieur / politique de sécurité', 'Propriété de l’employeur']},
+  {id:'hotel', name:'Clé d’hôtel, de location ou de voiture', color:'#0b7f8a', v:'issuer', mode:'provision',
+   why:'Ces clés sont des titres temporaires de l’exploitant. Seule une clé numérique envoyée par l’exploitant (application officielle, Wallet) est acceptable ; elle expire avec le séjour ou la location.',
+   law:['Contrat de location / séjour', 'Art. 323-1 Code pénal']},
+  {id:'residence', name:'Badge de résidence, Vigik ou parking', color:'#e09a00', v:'cond', mode:'reference',
+   why:'La copie d’un badge de résidence n’est licite qu’avec l’accord du syndic ou du bailleur, qui gère la liste des badges actifs. Le prototype ne stocke qu’une fiche de référence (numéro gravé, contact du syndic, justificatif) pour faciliter le remplacement, sans émulation radio.',
+   law:['Accord écrit du syndic ou du bailleur', 'Règlement de copropriété', 'Marque et cahier des charges Vigik']},
+  {id:'cle', name:'Clé physique (maison, boîte aux lettres, cadenas)', color:'#6b5a4a', v:'cond', mode:'reference',
+   why:'Une photo nette du panneton suffit à reproduire une clé. L’application refuse donc les photos de clés et ne garde qu’une fiche (marque, emplacement, qui en possède un double). Pour une clé brevetée, notez seulement qu’une carte de propriété existe, jamais son numéro.',
+   law:['Protection des clés brevetées (carte de propriété)', 'Minimisation des données (RGPD art. 5)']},
+  {id:'officiel', name:'Pièce d’identité, permis, carte Vitale, carte bancaire, passe de transport', color:'#555b66', v:'no', mode:'redirect',
+   why:'Reproduire un document officiel ou un moyen de paiement est encadré par la loi et réservé aux émetteurs. Utilisez les solutions officielles : application France Identité, carte bancaire dans le wallet de votre téléphone, passe de transport via l’application de l’exploitant.',
+   law:['Art. 441-1 et s. Code pénal (faux)', 'Code monétaire et financier', 'Applications officielles des émetteurs']},
+  {id:'clone', name:'Copier un badge NFC ou RFID en le lisant', color:'#ff4e3a', v:'no', mode:'refuse',
+   why:'L’application ne lit pas et n’émule pas d’identifiant radio d’un tiers. Fournir un outil conçu pour contourner un contrôle d’accès est une infraction en soi, et un clone par simple numéro de série est un risque de sécurité pour tous les utilisateurs du site.',
+   law:['Art. 323-3-1 Code pénal (mise à disposition d’un outil)', 'Art. 323-1 Code pénal', 'Choix de sécurité : pas de clonage d’UID']}
+];
+const kind = id => KINDS.find(k => k.id === id);
+
+/* ---------- Code 128 (jeu B) ---------- */
+const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+function code128(text){
+  const vals = [104, ...[...text].map(c => c.charCodeAt(0) - 32)];
+  const sum = vals.reduce((a, v, i) => a + v * (i || 1), 0) % 103;
+  const seq = [...vals, sum, 106].map(v => C128[v]).join('');
+  let x = 10, rects = '';
+  [...seq].forEach((w, i) => { w = +w; if (i % 2 === 0) rects += `<rect x="${x}" y="0" width="${w}" height="60"/>`; x += w; });
+  return `<svg viewBox="0 0 ${x + 10} 60" preserveAspectRatio="none" role="img" aria-label="Code-barres ${esc(text)}">${rects}</svg>`;
+}
+const validCode = s => /^[\x20-\x7E]{1,48}$/.test(s);
+
+/* ---------- verrouillage automatique ---------- */
+let idleTimer = null;
+function armIdle(){
+  clearTimeout(idleTimer);
+  if (KEY && V) idleTimer = setTimeout(() => lock('Verrouillé après inactivité'), (V.settings.autolock || 60) * 1000);
+}
+['pointerdown','keydown','scroll','touchstart'].forEach(e => addEventListener(e, armIdle, {passive:true}));
+document.addEventListener('visibilitychange', () => {
+  document.body.classList.toggle('privacy-blur', document.hidden);   // masque le contenu dans le sélecteur d'apps
+  if (document.hidden && KEY && V?.settings.lockOnHide) lock('Verrouillé en quittant l’application');
+});
+function lock(msg){
+  KEY = null; V = null; clearTimeout(idleTimer);
+  if (dlg.open) dlg.close();
+  root.innerHTML = '';
+  renderLock(msg);
+}
+
+/* ---------- boîte de dialogue maison (alert/confirm interdits) ---------- */
+function ask(title, body, okLabel='Confirmer', danger=false){
+  return new Promise(res => {
+    dlg.innerHTML = `<h3>${esc(title)}</h3><p>${body}</p><div class="bar"><button class="btn ghost" data-r="0">Annuler</button><button class="btn ${danger?'danger':''}" data-r="1">${esc(okLabel)}</button></div>`;
+    dlg.onclick = e => { const r = e.target.closest('[data-r]'); if (r){ dlg.close(); res(r.dataset.r === '1'); } };
+    dlg.oncancel = () => res(false);
+    dlg.showModal();
+  });
+}
+function info(title, body){
+  dlg.innerHTML = `<h3>${esc(title)}</h3>${body}<button class="btn block" data-r="1">OK</button>`;
+  dlg.onclick = e => { if (e.target.closest('[data-r]')) dlg.close(); };
+  dlg.showModal();
+}
+
+/* ---------- clavier PIN ---------- */
+function pinPad(container, onDone){
+  let pin = '';
+  const dots = container.querySelector('.pin');
+  const draw = () => dots.innerHTML = Array.from({length:6}, (_, i) => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('');
+  const press = k => {
+    if (k === 'del') pin = pin.slice(0, -1);
+    else if (/^\d$/.test(k) && pin.length < 6) pin += k;
+    draw();
+    if (pin.length === 6){ const p = pin; pin = ''; setTimeout(() => { draw(); onDone(p); }, 120); }
+  };
+  container.querySelector('.pad').innerHTML = ['1','2','3','4','5','6','7','8','9','','0','del']
+    .map(k => k ? `<button type="button" data-k="${k}" aria-label="${k === 'del' ? 'Effacer' : k}">${k === 'del' ? '⌫' : k}</button>` : '<span></span>').join('');
+  container.querySelector('.pad').onclick = e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); };
+  container.onkeydown = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); };
+  container.tabIndex = -1; container.focus(); draw();
+}
+
+/* =====================================================================
+   ÉCRANS
+   ===================================================================== */
+
+/* 1. Premier lancement : CGU + engagements + PIN */
+const PLEDGES = [
+  'Je n’enregistrerai que des objets dont je suis le titulaire, ou que leur propriétaire m’autorise à porter.',
+  'Je ne copierai pas un badge d’entreprise, de résidence ou d’hôtel sans l’accord écrit de son émetteur.',
+  'Je comprends que l’application ne clone aucun badge NFC/RFID et ne remplace aucun document officiel.',
+  'Je supprimerai un élément dès que mon droit d’usage prend fin (départ, fin de bail, fin de séjour).',
+  'Mes données restent sur cet appareil, chiffrées. Sans mon code, personne — pas même l’éditeur — ne peut les récupérer.'
+];
+function renderWelcome(){
+  root.innerHTML = `
+  <header class="top"><h1>Votre trousseau, dans le téléphone.</h1>
+  <p>Cartes, billets et badges au même endroit, chiffrés sur l’appareil, avec un garde-fou juridique pour chaque objet.</p></header>
+  <main class="stack">
+    <h2>Avant de commencer</h2>
+    <p class="mute">Cochez chaque engagement. Ils sont datés et conservés dans votre journal (CGU version ${CGU_VERSION}).</p>
+    <form id="cgu" class="stack">
+      ${PLEDGES.map((p, i) => `<label class="check"><input type="checkbox" id="pl${i}" required><span>${esc(p)}</span></label>`).join('')}
+      <button class="btn block" id="go" disabled>Créer mon code à 6 chiffres</button>
+    </form>
+    <button class="btn ghost block" id="legal">Lire le cadre légal</button>
+  </main>`;
+  const f = $('#cgu');
+  f.onchange = () => $('#go').disabled = !f.checkValidity();
+  f.onsubmit = e => { e.preventDefault(); renderCreatePin(); };
+  $('#legal').onclick = () => info('Cadre légal', legalHtml());
+}
+function renderCreatePin(){
+  root.innerHTML = `<div class="lock"><h2>Choisissez un code</h2><p>6 chiffres. Évitez dates de naissance et suites (123456).</p>
+    <div class="err" id="err"></div><div class="pin"></div><div class="pad"></div></div>`;
+  let first = null;
+  pinPad($('.lock'), async pin => {
+    if (!first){
+      if (/^(\d)\1{5}$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)){ $('#err').textContent = 'Code trop simple, choisissez-en un autre.'; return; }
+      first = pin; $('h2').textContent = 'Confirmez le code'; $('#err').textContent = ''; return;
+    }
+    if (pin !== first){ first = null; $('h2').textContent = 'Choisissez un code'; $('#err').textContent = 'Les codes ne correspondent pas.'; return; }
+    $('#err').textContent = 'Création du coffre…';
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    KEY = await deriveKey(pin, salt);
+    V = {items:[], journal:[], settings:{autolock:60, lockOnHide:true},
+         consent:{version:CGU_VERSION, at:Date.now(), pledges:PLEDGES}};
+    log('Coffre créé', 'Engagements acceptés, CGU ' + CGU_VERSION);
+    setMeta({salt:b64(salt), iter:ITER, fails:0, until:0});
+    await save();
+    armIdle(); renderWallet();
+  });
+}
+
+/* 2. Déverrouillage, avec temporisation croissante et effacement */
+function renderLock(msg=''){
+  root.innerHTML = `<div class="lock"><h2>Trousseau verrouillé</h2><p>Saisissez votre code</p>
+    <div class="err" id="err">${esc(msg)}</div><div class="pin"></div><div class="pad"></div>
+    <p class="note" style="color:#fff;opacity:.8">Après ${MAX_TRIES} erreurs, le coffre est effacé.</p></div>`;
+  pinPad($('.lock'), async pin => {
+    const m = getMeta();
+    if (Date.now() < m.until){ $('#err').textContent = `Patientez ${Math.ceil((m.until - Date.now()) / 1000)} s`; return; }
+    $('#err').textContent = 'Vérification…';
+    try {
+      const k = await deriveKey(pin, unb64(m.salt));
+      V = await open(JSON.parse(store.get(K_VAULT)), k);
+      KEY = k;
+      const failed = m.fails;
+      setMeta({...m, fails:0, until:0});
+      log('Déverrouillage', failed ? failed + ' échec(s) avant' : '');
+      await save(); armIdle(); renderWallet();
+    } catch {
+      m.fails++;
+      if (m.fails >= MAX_TRIES){ wipe(); return; }
+      if (m.fails >= 3) m.until = Date.now() + 30000 * 2 ** (m.fails - 3);
+      setMeta(m);
+      $('#err').textContent = `Code incorrect — ${MAX_TRIES - m.fails} essai(s) restant(s)` + (m.until > Date.now() ? `, attente ${Math.round((m.until - Date.now()) / 1000)} s` : '');
+    }
+  });
+}
+function wipe(){
+  store.del(K_META); store.del(K_VAULT); KEY = null; V = null;
+  renderWelcome();
+  info('Coffre effacé', '<p>Trop d’essais : toutes les données ont été supprimées de cet appareil.</p>');
+}
+
+/* 3. Shell avec onglets */
+function shell(title, sub, body, tab){
+  root.innerHTML = `
+  <header class="top"><div class="row"><strong>Trousseau</strong><button class="ib" id="lockBtn" aria-label="Verrouiller">Verrouiller</button></div>
+    <h1>${esc(title)}</h1><p>${sub}</p></header>
+  <main>${body}</main>
+  <nav class="tabs">${[['wallet','Cartes'],['add','Ajouter'],['journal','Journal'],['settings','Réglages']]
+     .map(([id, l]) => `<button data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
+  $('#lockBtn').onclick = () => lock('');
+  root.querySelector('nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) ({wallet:renderWallet, add:renderAdd, journal:renderJournal, settings:renderSettings})[b.dataset.tab](); };
+  scrollTo(0, 0);
+}
+
+function renderWallet(){
+  const items = V.items;
+  const body = items.length ? `<div class="wallet">${items.map(it => {
+      const k = kind(it.kind), vd = VERDICTS[k.v];
+      return `<button class="card ${it.status === 'revoked' ? 'revoked' : ''}" data-id="${esc(it.id)}" style="background:${k.color}">
+        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(it.name)}</b><span class="tag">${it.status === 'revoked' ? 'Révoqué' : vd.short}</span></div>
+        <div class="meta"><span>${esc(k.name)}</span><span>${it.expiry ? 'exp. ' + esc(it.expiry) : ''}</span></div></button>`;
+    }).join('')}</div><p class="note">Touchez une carte pour l’afficher.</p>`
+    : `<div class="empty"><h2>Trousseau vide</h2><p class="mute">Ajoutez une carte de fidélité, un billet ou la fiche d’une clé.</p><button class="btn" id="first">Ajouter un objet</button></div>`;
+  shell('Mes cartes', `${items.length} objet${items.length > 1 ? 's' : ''} · chiffré sur cet appareil`, body, 'wallet');
+  root.querySelector('.wallet')?.addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) renderDetail(c.dataset.id); });
+  $('#first')?.addEventListener('click', renderAdd);
+}
+
+/* 4. Assistant d'ajout : type → verdict → attestation → saisie */
+function renderAdd(){
+  shell('Ajouter', 'Choisissez ce que vous voulez ranger : l’application vous dit ce qui est permis.', `
+    <div class="kinds">${KINDS.map(k => `<button class="kind" data-k="${k.id}"><i class="dot" style="background:${k.color}"></i>
+      <span><strong>${esc(k.name)}</strong><small>${VERDICTS[k.v].label}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div>`, 'add');
+  root.querySelector('.kinds').onclick = e => { const b = e.target.closest('[data-k]'); if (b) renderVerdict(kind(b.dataset.k)); };
+}
+
+function renderVerdict(k){
+  const vd = VERDICTS[k.v];
+  const blocked = k.v === 'no';
+  shell(k.name, 'Analyse de conformité', `
+    <div class="stack">
+      <div class="verdict ${vd.cls}"><h3>${vd.label}</h3><p style="margin:0">${esc(k.why)}</p></div>
+      <div><h3>Fondements</h3><ul class="legal">${k.law.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
+      ${blocked ? `<button class="btn ghost block" id="back">Revenir aux types</button>` : `
+      <form id="att" class="stack"><h3>Attestation</h3>
+        <label class="check"><input type="checkbox" required><span>Je suis le titulaire de cet objet ou j’ai l’autorisation de son propriétaire.</span></label>
+        <label class="check"><input type="checkbox" required><span>L’usage est strictement personnel, je ne le partagerai pas.</span></label>
+        ${k.v !== 'ok' ? `<label class="check"><input type="checkbox" required><span>${k.v === 'issuer' ? 'Le code d’activation m’a été remis par l’émetteur lui-même.' : 'J’ai l’accord écrit du propriétaire, syndic ou bailleur, ou je ne fais qu’une fiche de référence.'}</span></label>` : ''}
+        <button class="btn block">Continuer</button>
+      </form>`}
+    </div>`, 'add');
+  $('#back')?.addEventListener('click', renderAdd);
+  const f = $('#att');
+  if (f) f.onsubmit = e => { e.preventDefault(); renderForm(k, {at:Date.now(), statements:[...f.querySelectorAll('span')].map(s => s.textContent)}); };
+}
+
+function renderForm(k, attest){
+  const copy = k.mode === 'copy', prov = k.mode === 'provision', ref = k.mode === 'reference';
+  shell('Détails', esc(k.name), `
+    <form id="f" class="stack">
+      <div class="field"><label for="name">Nom affiché</label><input type="text" id="name" maxlength="40" required placeholder="${copy ? 'Ex. Librairie du quartier' : prov ? 'Ex. Bureau Lyon' : 'Ex. Porte d’entrée'}"></div>
+      ${copy ? `
+      <div class="field"><label for="code">Numéro du code-barres</label><input type="text" id="code" maxlength="48" autocomplete="off" placeholder="Chiffres sous le code-barres">
+        <small>Affiché en Code 128, lisible par la plupart des caisses.</small></div>
+      <div class="field"><label for="img">Ou une photo du QR code / du billet</label><input type="file" id="img" accept="image/jpeg,image/png,image/webp"></div>` : ''}
+      ${prov ? `
+      <div class="field"><label for="issuer">Émetteur</label><input type="text" id="issuer" maxlength="60" required placeholder="Ex. Service sécurité, hôtel, loueur"></div>
+      <div class="field"><label for="invite">Code d’activation fourni par l’émetteur</label><input type="text" id="invite" maxlength="14" required autocomplete="off" placeholder="XXXX-XXXX-XXXX" pattern="[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}">
+        <small>Prototype : tout code au format XXXX-XXXX-XXXX simule un provisionnement par l’émetteur.</small></div>` : ''}
+      ${ref ? `
+      <div class="field"><label for="refno">Référence gravée (facultatif)</label><input type="text" id="refno" maxlength="30" autocomplete="off" placeholder="${k.id === 'cle' ? 'Marque et modèle, pas le numéro de carte' : 'Numéro imprimé sur le badge'}"></div>
+      <div class="field"><label for="contact">Qui contacter pour un remplacement</label><input type="text" id="contact" maxlength="80" placeholder="Ex. syndic, gardien, serrurier agréé"></div>
+      <div class="field"><label for="proof">Justificatif d’autorisation</label><select id="proof"><option value="">Aucun : fiche de référence seulement</option><option>Accord écrit du syndic</option><option>Accord écrit du bailleur</option><option>Je suis propriétaire</option></select></div>
+      ${k.id === 'cle' ? '<p class="note">Les photos de clés sont désactivées : elles permettraient à quiconque de les reproduire.</p>' : ''}` : ''}
+      <div class="field"><label for="expiry">Date de fin de droit (facultatif)</label><input type="date" id="expiry"></div>
+      <div class="field"><label for="notes">Notes</label><textarea id="notes" maxlength="300"></textarea></div>
+      <div class="err" id="err" style="color:var(--warn);font-weight:800"></div>
+      <button class="btn block">Ranger dans le trousseau</button>
+    </form>`, 'add');
+
+  let image = null;
+  $('#img')?.addEventListener('change', async e => { image = await shrink(e.target.files[0]); });
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const val = id => $('#' + id)?.value.trim() || '';
+    const code = val('code');
+    if (copy && !code && !image){ $('#err').textContent = 'Indiquez un numéro ou une photo.'; return; }
+    if (code && !validCode(code)){ $('#err').textContent = 'Caractères non pris en charge dans le numéro.'; return; }
+    const it = {id:uid(), kind:k.id, name:val('name'), code, image, expiry:val('expiry'), notes:val('notes'),
+      issuer:val('issuer'), refno:val('refno'), contact:val('contact'), proof:val('proof'),
+      status:'active', created:Date.now(), attest};
+    if (prov){
+      // En production : échange du code contre un identifiant signé par le serveur de l'émetteur,
+      // stocké dans l'élément sécurisé (Secure Element / StrongBox). Ici, simple simulation.
+      it.credential = 'SIM-' + uid();
+      it.invite = val('invite').toUpperCase().slice(0, 4) + '-••••-••••';
+    }
+    V.items.unshift(it);
+    log('Ajout', `${it.name} (${k.name}) — attestation signée`);
+    await save();
+    renderDetail(it.id);
+  };
+}
+
+async function shrink(file){
+  if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return null;
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);   // ré-encodage : supprime les métadonnées EXIF (GPS…)
+  return c.toDataURL('image/jpeg', .85);
+}
+
+/* 5. Fiche détaillée */
+function renderDetail(id){
+  const it = V.items.find(i => i.id === id); if (!it) return renderWallet();
+  const k = kind(it.kind), vd = VERDICTS[k.v];
+  log('Consultation', it.name); save();
+  const rows = [
+    ['Type', k.name], ['Statut juridique', vd.label], ['Émetteur', it.issuer], ['Activation', it.invite],
+    ['Référence', it.refno], ['Contact', it.contact], ['Justificatif', it.proof || (k.mode === 'reference' ? 'Fiche de référence seulement' : '')],
+    ['Fin de droit', it.expiry], ['Notes', it.notes], ['Ajouté le', fmt(it.created)], ['Attestation', fmt(it.attest.at)]
+  ].filter(r => r[1]);
+  let visual = '';
+  if (it.status === 'revoked') visual = `<div class="verdict v-no"><h3>Révoqué par l’émetteur</h3><p style="margin:0">Cet accès n’est plus valable. Vous pouvez supprimer la carte.</p></div>`;
+  else if (it.code) visual = `<div class="code">${code128(it.code)}<div style="font-weight:600;letter-spacing:.08em">${esc(it.code)}</div></div>`;
+  else if (it.image) visual = `<div class="code"><img src="${esc(it.image)}" alt="Image enregistrée pour ${esc(it.name)}"></div>`;
+  else if (k.mode === 'provision') visual = `<div class="verdict v-issuer"><h3>Prêt à présenter</h3><p style="margin:0">Approchez le téléphone du lecteur. Dans l’application finale, l’identifiant fourni par l’émetteur est stocké dans l’élément sécurisé du téléphone et présenté après Face ID / empreinte.</p></div>`;
+  shell(it.name, esc(k.name), `
+    <div class="stack">${visual}
+      <dl>${rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+      <div class="bar">
+        ${k.mode === 'provision' && it.status !== 'revoked' ? '<button class="btn ghost" id="rev">Simuler une révocation</button>' : ''}
+        <button class="btn danger" id="del">Supprimer</button>
+      </div>
+      <button class="btn ghost block" id="back">Retour aux cartes</button>
+    </div>`, 'wallet');
+  $('#back').onclick = renderWallet;
+  $('#rev')?.addEventListener('click', async () => {
+    it.status = 'revoked'; log('Révocation reçue de l’émetteur', it.name); await save(); renderDetail(id);
+  });
+  $('#del').onclick = async () => {
+    if (!await ask('Supprimer ?', `« ${esc(it.name)} » sera effacé de cet appareil.`, 'Supprimer', true)) return;
+    V.items = V.items.filter(i => i.id !== id); log('Suppression', it.name); await save(); renderWallet();
+  };
+}
+
+/* 6. Journal d'audit local */
+function renderJournal(){
+  shell('Journal', 'Toutes les actions, horodatées et chiffrées avec le coffre.',
+    V.journal.map(j => `<div class="log"><small>${fmt(j.t)}</small><span><strong>${esc(j.action)}</strong>${j.detail ? '<br><small>' + esc(j.detail) + '</small>' : ''}</span></div>`).join(''), 'journal');
+}
+
+/* 7. Réglages, sauvegarde, cadre légal */
+function renderSettings(){
+  const s = V.settings;
+  shell('Réglages', 'Sécurité, sauvegarde et informations légales.', `
+    <div class="stack">
+      <div class="field"><label for="al">Verrouillage automatique</label>
+        <select id="al">${[30, 60, 300].map(v => `<option value="${v}" ${s.autolock === v ? 'selected' : ''}>Après ${v < 60 ? v + ' s' : v / 60 + ' min'} d’inactivité</option>`).join('')}</select></div>
+      <label class="check"><input type="checkbox" id="hide" ${s.lockOnHide ? 'checked' : ''}><span>Verrouiller dès que je quitte l’application</span></label>
+      <h3>Sauvegarde chiffrée</h3>
+      <p class="mute">Copiez le coffre chiffré pour le restaurer ailleurs. Il ne s’ouvre qu’avec votre code.</p>
+      <div class="bar"><button class="btn ghost" id="exp">Copier la sauvegarde</button><button class="btn ghost" id="imp">Restaurer</button></div>
+      <h3>Vos droits (RGPD)</h3>
+      <p class="mute">Aucune donnée n’est envoyée à un serveur. Consentement donné le ${fmt(V.consent.at)} (CGU ${esc(V.consent.version)}).</p>
+      <div class="bar"><button class="btn ghost" id="legal">Cadre légal</button><button class="btn ghost" id="mine">Mes données</button></div>
+      <button class="btn danger block" id="wipe">Effacer tout le trousseau</button>
+    </div>`, 'settings');
+  $('#al').onchange = async e => { s.autolock = +e.target.value; log('Réglage', 'Verrouillage ' + s.autolock + ' s'); await save(); armIdle(); };
+  $('#hide').onchange = async e => { s.lockOnHide = e.target.checked; await save(); };
+  $('#legal').onclick = () => info('Cadre légal', legalHtml());
+  $('#mine').onclick = () => info('Mes données', `<p>Droit d’accès et de portabilité : voici le contenu déchiffré de votre coffre (images omises).</p>
+     <pre style="max-height:40vh;overflow:auto;font-size:12px;background:var(--panel);padding:10px;border-radius:10px">${esc(JSON.stringify({...V, items:V.items.map(i => ({...i, image:i.image ? '[image]' : null}))}, null, 2))}</pre>`);
+  $('#exp').onclick = async () => {
+    const blob = JSON.stringify({app:'trousseau', v:VERSION, meta:{salt:getMeta().salt, iter:ITER}, vault:JSON.parse(store.get(K_VAULT))});
+    try { await navigator.clipboard.writeText(blob); log('Sauvegarde copiée'); await save(); info('Sauvegarde copiée', '<p>Collez-la dans un endroit sûr. Elle reste illisible sans votre code.</p>'); }
+    catch { info('Copie impossible', `<p>Sélectionnez le texte ci-dessous :</p><textarea readonly style="font-size:12px">${esc(blob)}</textarea>`); }
+  };
+  $('#imp').onclick = () => {
+    dlg.innerHTML = `<h3>Restaurer une sauvegarde</h3><p class="mute">Remplace le coffre actuel. Vous devrez saisir le code de la sauvegarde.</p>
+      <textarea id="bk" placeholder="Collez la sauvegarde ici"></textarea><div class="bar" style="margin-top:12px"><button class="btn ghost" data-r="0">Annuler</button><button class="btn danger" data-r="1">Restaurer</button></div>`;
+    dlg.onclick = e => {
+      const r = e.target.closest('[data-r]'); if (!r) return;
+      if (r.dataset.r === '1'){
+        try {
+          const b = JSON.parse($('#bk').value);
+          if (b.app !== 'trousseau' || !b.vault?.iv || !b.meta?.salt) throw 0;
+          setMeta({salt:b.meta.salt, iter:b.meta.iter, fails:0, until:0});
+          store.set(K_VAULT, JSON.stringify(b.vault));
+          dlg.close(); lock('Sauvegarde importée : saisissez son code'); return;
+        } catch { $('#bk').style.borderColor = 'var(--warn)'; return; }
+      }
+      dlg.close();
+    };
+    dlg.showModal();
+  };
+  $('#wipe').onclick = async () => {
+    if (await ask('Tout effacer ?', 'Le coffre et son journal seront supprimés définitivement de cet appareil.', 'Effacer', true)){
+      store.del(K_META); store.del(K_VAULT); KEY = null; V = null; renderWelcome();
+    }
+  };
+}
+
+function legalHtml(){
+  return `<div class="legal" style="max-height:60vh;overflow:auto">
+  <p><strong>Ce que fait l’application :</strong> ranger des objets que vous avez le droit de porter, dans un coffre chiffré qui ne quitte pas votre téléphone.</p>
+  <p><strong>Ce qu’elle refuse :</strong> cloner un badge NFC/RFID, reproduire un document officiel ou un moyen de paiement, photographier une clé.</p>
+  <ul>
+    <li><strong>Art. 323-1 Code pénal</strong> : accéder frauduleusement à un système de traitement automatisé de données (un contrôle d’accès en est un). D’où l’obligation de passer par l’émetteur pour les badges.</li>
+    <li><strong>Art. 323-3-1 Code pénal</strong> : fournir un outil conçu pour commettre ces infractions. D’où l’absence de toute fonction de lecture/clonage.</li>
+    <li><strong>Art. 441-1 et s. Code pénal</strong> : faux et usage de faux, pour les documents officiels.</li>
+    <li><strong>RGPD art. 5 et 25</strong> : minimisation et protection dès la conception. Données locales, chiffrées, effaçables, exportables.</li>
+    <li><strong>Contrats</strong> : règlement intérieur, règlement de copropriété, CGU des enseignes, contrat de location.</li>
+  </ul>
+  <p class="note">Prototype : ces informations ne constituent pas un avis juridique et doivent être validées par un avocat avant une mise en production.</p></div>`;
+}
+
+/* ---------- démarrage ---------- */
+if (!window.crypto?.subtle){
+  root.innerHTML = '<main><h2>Navigateur non pris en charge</h2><p>Ce prototype a besoin de WebCrypto (page servie en HTTPS ou en local).</p></main>';
+} else if (getMeta() && store.get(K_VAULT)) renderLock();
+else renderWelcome();
+}
+</script>
+</body>
+</html>
